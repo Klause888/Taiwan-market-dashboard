@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>台股法人與期貨看板</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #111b2d;
+      --panel-2: #172338;
+      --line: #25344d;
+      --text: #edf3ff;
+      --muted: #9aabc4;
+      --green: #39d98a;
+      --red: #ff6b78;
+      --blue: #70a7ff;
+      --yellow: #ffd166;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+    }
+
+    .app {
+      width: min(1120px, 100%);
+      margin: auto;
+      padding: 18px 16px 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    h1 { font-size: 22px; margin: 0 0 5px; }
+    .subtitle, .muted { color: var(--muted); font-size: 13px; }
+    .demo-badge {
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      color: var(--yellow);
+      border: 1px solid #66572c;
+      background: #30291a;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    button, input { font: inherit; }
+
+    .tab {
+      padding: 11px 8px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: white;
+      border-color: var(--blue);
+      background: #1b3152;
+    }
+
+    .toolbar { margin-bottom: 14px; }
+
+    .search {
+      width: 100%;
+      padding: 12px 14px;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+    }
+
+    .search:focus { border-color: var(--blue); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card, .section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+
+    .card { padding: 14px; min-width: 0; }
+    .card-label { color: var(--muted); font-size: 12px; }
+    .card-value { margin-top: 7px; font-size: 21px; font-weight: 750; }
+    .card-note { margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+    .section { margin-top: 14px; overflow: hidden; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 { font-size: 16px; margin: 0; }
+    .section-body { padding: 12px 16px 16px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td {
+      padding: 11px 9px;
+      text-align: right;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .stock-name { font-weight: 650; }
+    .stock-code { color: var(--muted); font-size: 12px; margin-left: 6px; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .neutral { color: var(--muted); }
+
+    .rank-list { display: grid; gap: 9px; }
+    .rank-row {
+      display: grid;
+      grid-template-columns: 28px minmax(100px, 1fr) minmax(90px, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: var(--panel-2);
+      border-radius: 10px;
+    }
+    .rank-number { color: var(--muted); font-size: 12px; }
+    .bar-track {
+      height: 7px;
+      overflow: hidden;
+      background: #26344b;
+      border-radius: 99px;
+    }
+    .bar { height: 100%; background: var(--green); border-radius: inherit; }
+    .amount { text-align: right; font-weight: 700; font-size: 13px; }
+
+    .futures-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .future-card {
+      padding: 13px;
+      background: var(--panel-2);
+      border-radius: 11px;
+    }
+    .future-name { font-weight: 700; }
+    .future-value { margin-top: 8px; font-size: 19px; font-weight: 750; }
+    .future-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+    .empty {
+      padding: 22px 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 18px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 11px;
+    }
+
+    @media (max-width: 700px) {
+      .app { padding: 15px 12px 30px; }
+      h1 { font-size: 19px; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .card { padding: 12px; }
+      .card-value { font-size: 18px; }
+      .futures-grid { grid-template-columns: 1fr; }
+      .rank-row { grid-template-columns: 22px 1fr auto; }
+      .rank-row .bar-track { grid-column: 2 / 4; grid-row: 2; }
+      .rank-row .amount { grid-column: 3; grid-row: 1; }
+    }
+
+    @media (max-width: 360px) {
+      .demo-badge { font-size: 10px; }
+      .tab { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>台股法人與期貨看板</h1>
+        <div class="subtitle" id="updatedAt">資料日期：示意資料</div>
+      </div>
+      <span class="demo-badge">示意資料</span>
+    </header>
+
+    <nav class="tabs" aria-label="市場分頁">
+      <button class="tab active" data-market="TWSE">證交所</button>
+      <button class="tab" data-market="TPEx">櫃買中心</button>
+      <button class="tab" data-market="TAIFEX">期交所</button>
+    </nav>
+
+    <div class="toolbar">
+      <input id="search" class="search" type="search"
+             placeholder="搜尋股票代號、名稱或期貨商品…" aria-label="搜尋">
+    </div>
+
+    <section class="grid" id="summary"></section>
+
+    <section class="section" id="stockSection">
+      <div class="section-head">
+        <h2>法人買賣超明細</h2>
+        <span class="muted">單位：億元</span>
+      </div>
+      <div class="section-body" id="stockTable"></div>
+    </section>
+
+    <section class="section" id="rankingSection">
+      <div class="section-head">
+        <h2>外資買超排行</h2>
+        <span class="muted">依外資買賣超金額排序</span>
+      </div>
+      <div class="section-body" id="ranking"></div>
+    </section>
+
+    <section class="section" id="futuresSection" hidden>
+      <div class="section-head">
+        <h2>期貨市場指標</h2>
+        <span class="muted">口數與比例</span>
+      </div>
+      <div class="section-body" id="futuresPanel"></div>
+    </section>
+
+    <footer>
+      此頁面為純前端展示範例；資料為虛構示意值，不構成投資建議。
+    </footer>
+  </main>
+
+  <script>
+    // 示意資料：法人金額單位為「億元」
+    const stocks = [
+      { market: "TWSE", code: "2330", name: "台積電", foreign: 82.4, trust: 12.6, dealer: -3.2 },
+      { market: "TWSE", code: "2317", name: "鴻海", foreign: 35.8, trust: 4.1, dealer: 1.2 },
+      { market: "TWSE", code: "2454", name: "聯發科", foreign: 21.3, trust: -2.7, dealer: 0.8 },
+      { market: "TWSE", code: "2881", name: "富邦金", foreign: -12.5, trust: 8.2, dealer: -0.5 },
+      { market: "TWSE", code: "2303", name: "聯電", foreign: 10.6, trust: 1.8, dealer: 0.4 },
+      { market: "TPEx", code: "8299", name: "群聯", foreign: 16.8, trust: 2.3, dealer: -0.6 },
+      { market: "TPEx", code: "6488", name: "環球晶", foreign: 9.4, trust: -1.2, dealer: 0.3 },
+      { market: "TPEx", code: "3105", name: "穩懋", foreign: -3.8, trust: 1.4, dealer: 0.2 },
+      { market: "TPEx", code: "5274", name: "信驊", foreign: 7.2, trust: 0.9, dealer: -0.1 },
+      { market: "TPEx", code: "5347", name: "世界", foreign: 4.6, trust: -0.5, dealer: 0.7 }
+    ];
+
+    // 示意資料：未平倉量單位為口；散戶多空比為百分比
+    const futures = [
+      { code: "TX", name: "臺股期貨", oi: 82450, pcr: 112.6, retail: -8.4 },
+      { code: "MTX", name: "小型臺指期貨", oi: 146320, pcr: 112.6, retail: -12.1 },
+      { code: "TMF", name: "微型臺指期貨", oi: 93860, pcr: 112.6, retail: -15.7 }
+    ];
+
+    let currentMarket = "TWSE";
+    let searchText = "";
+
+    const marketNames = {
+      TWSE: "證交所",
+      TPEx: "櫃買中心",
+      TAIFEX: "期交所"
+    };
+
+    const formatAmount = value =>
+      `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
+
+    const valueClass = value =>
+      value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
+
+    function getFilteredStocks() {
+      return stocks.filter(item => {
+        const marketMatch = item.market === currentMarket;
+        const text = `${item.code} ${item.name}`.toLowerCase();
+        return marketMatch && text.includes(searchText.toLowerCase());
+      });
+    }
+
+    function getFilteredFutures() {
+      return futures.filter(item => {
+        const text = `${item.code} ${item.name}`.toLowerCase();
+        return text.includes(searchText.toLowerCase());
+      });
+    }
+
+    function renderSummary() {
+      const root = document.getElementById("summary");
+
+      if (currentMarket === "TAIFEX") {
+        const avgPCR = futures.reduce((sum, item) => sum + item.pcr, 0) / futures.length;
+        const avgRetail = futures.reduce((sum, item) => sum + item.retail, 0) / futures.length;
+        const totalOI = futures.reduce((sum, item) => sum + item.oi, 0);
+
+        root.innerHTML = `
+          <article class="card">
+            <div class="card-label">期貨商品</div>
+            <div class="card-value">${futures.length} 項</div>
+            <div class="card-note">臺指、小臺、微臺示意</div>
+          </article>
+          <article class="card">
+            <div class="card-label">未平倉口數合計</div>
+            <div class="card-value">${totalOI.toLocaleString()}</div>
+            <div class="card-note">示意資料</div>
+          </article>
+          <article class="card">
+            <div class="card-label">Put / Call Ratio</div>
+            <div class="card-value">${avgPCR.toFixed(1)}%</div>
+            <div class="card-note">賣權成交量 ÷ 買權成交量</div>
+          </article>
+          <article class="card">
+            <div class="card-label">散戶多空比均值</div>
+            <div class="card-value ${valueClass(avgRetail)}">${formatAmount(avgRetail)}%</div>
+            <div class="card-note">正值偏多；負值偏空</div>
+          </article>`;
+        return;
+      }
+
+      const rows = getFilteredStocks();
+      const foreign = rows.reduce((sum, item) => sum + item.foreign, 0);
+      const trust = rows.reduce((sum, item) => sum + item.trust, 0);
+      const dealer = rows.reduce((sum, item) => sum + item.dealer, 0);
+
+      root.innerHTML = `
+        <article class="card">
+          <div class="card-label">市場</div>
+          <div class="card-value">${marketNames[currentMarket]}</div>
+          <div class="card-note">${rows.length} 檔符合目前搜尋</div>
+        </article>
+        <article class="card">
+          <div class="card-label">外資買賣超</div>
+          <div class="card-value ${valueClass(foreign)}">${formatAmount(foreign)}</div>
+          <div class="card-note">目前篩選股票合計，億元</div>
+        </article>
+        <article class="card">
+          <div class="card-label">投信買賣超</div>
+          <div class="card-value ${valueClass(trust)}">${formatAmount(trust)}</div>
+          <div class="card-note">目前篩選股票合計，億元</div>
+        </article>
+        <article class="card">
+          <div class="card-label">自營商買賣超</div>
+          <div class="card-value ${valueClass(dealer)}">${formatAmount(dealer)}</div>
+          <div class="card-note">目前篩選股票合計，億元</div>
+        </article>`;
+    }
+
+    function renderStocks() {
+      const section = document.getElementById("stockSection");
+      const rankingSection = document.getElementById("rankingSection");
+      const futuresSection = document.getElementById("futuresSection");
+
+      if (currentMarket === "TAIFEX") {
+        section.hidden = true;
+        rankingSection.hidden = true;
+        futuresSection.hidden = false;
+        renderFutures();
+        return;
+      }
+
+      section.hidden = false;
+      rankingSection.hidden = false;
+      futuresSection.hidden = true;
+
+      const rows = getFilteredStocks();
+      const root = document.getElementById("stockTable");
+
+      if (!rows.length) {
+        root.innerHTML = '<div class="empty">找不到符合條件的股票</div>';
+        return;
+      }
+
+      root.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>股票</th>
+                <th>外資</th>
+                <th>投信</th>
+                <th>自營商</th>
+                <th>三大法人合計</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(item => {
+                const total = item.foreign + item.trust + item.dealer;
+                return `<tr>
+                  <td><span class="stock-name">${item.name}</span><span class="stock-code">${item.code}</span></td>
+                  <td class="${valueClass(item.foreign)}">${formatAmount(item.foreign)}</td>
+                  <td class="${valueClass(item.trust)}">${formatAmount(item.trust)}</td>
+                  <td class="${valueClass(item.dealer)}">${formatAmount(item.dealer)}</td>
+                  <td class="${valueClass(total)}">${formatAmount(total)}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      renderRanking(rows);
+    }
+
+    function renderRanking(rows) {
+      const root = document.getElementById("ranking");
+      const ranked = [...rows]
+        .filter(item => item.foreign > 0)
+        .sort((a, b) => b.foreign - a.foreign)
+        .slice(0, 10);
+
+      if (!ranked.length) {
+        root.innerHTML = '<div class="empty">目前沒有外資買超資料</div>';
+        return;
+      }
+
+      const max = Math.max(...ranked.map(item => item.foreign));
+      root.innerHTML = `<div class="rank-list">
+        ${ranked.map((item, index) => `
+          <div class="rank-row">
+            <span class="rank-number">#${index + 1}</span>
+            <span><strong>${item.name}</strong><span class="stock-code">${item.code}</span></span>
+            <div class="bar-track" aria-label="外資買超相對量">
+              <div class="bar" style="width:${(item.foreign / max * 100).toFixed(1)}%"></div>
+            </div>
+            <span class="amount positive">+${item.foreign.toFixed(1)} 億</span>
+          </div>`).join("")}
+      </div>`;
+    }
+
+    function renderFutures() {
+      const root = document.getElementById("futuresPanel");
+      const rows = getFilteredFutures();
+
+      if (!rows.length) {
+        root.innerHTML = '<div class="empty">找不到符合條件的期貨商品</div>';
+        return;
+      }
+
+      root.innerHTML = `
+        <div class="futures-grid">
+          ${rows.map(item => `
+            <article class="future-card">
+              <div class="future-name">${item.name} <span class="stock-code">${item.code}</span></div>
+              <div class="future-value">${item.oi.toLocaleString()} 口</div>
+              <div class="future-meta">未平倉口數</div>
+              <div class="future-meta">Put / Call Ratio：${item.pcr.toFixed(1)}%</div>
+              <div class="future-meta">散戶多空比：
+                <strong class="${valueClass(item.retail)}">${formatAmount(item.retail)}%</strong>
+              </div>
+            </article>`).join("")}
+        </div>
+        <div class="muted">
+          散戶多空比的正負方向與計算口徑，請依接入資料來源的定義調整。
+        </div>`;
+    }
+
+    function render() {
+      renderSummary();
+      renderStocks();
+
+      if (currentMarket !== "TAIFEX") {
+        renderRanking(getFilteredStocks());
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(tab => tab.classList.remove("active"));
+        button.classList.add("active");
+        currentMarket = button.dataset.market;
+        render();
+      });
+    });
+
+    document.getElementById("search").addEventListener("input", event => {
+      searchText = event.target.value.trim();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
